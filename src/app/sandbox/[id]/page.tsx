@@ -40,16 +40,18 @@ const FIELD_LABELS: Record<keyof FormData, string> = {
   preventiveAction: "预防措施",
 };
 
-const INITIAL_MESSAGE: Message = {
-  id: 0,
-  role: "assistant",
-  content:
-    "欢迎使用 CAPA 智能助手。我是你的 AI 导师，将引导你使用 5-Whys 方法分析问题的根本原因。\n\n请先描述你遇到的质量事故。",
-  timestamp: new Date(),
-};
+
 
 export default function SandboxPage() {
-  const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
+  const [messages, setMessages] = useState<Message[]>(() => [
+    {
+      id: 0,
+      role: "assistant",
+      content:
+        "欢迎使用 CAPA 智能助手。我是你的 AI 导师，将引导你使用 5-Whys 方法分析问题的根本原因。\n\n请先描述你遇到的质量事故。",
+      timestamp: new Date(),
+    },
+  ]);
   const [formData, setFormData] = useState<FormData>({
     incident: "",
     immediateAction: "",
@@ -67,6 +69,8 @@ export default function SandboxPage() {
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Store Why 2 answer for root cause summary
   const why2AnswerRef = useRef("");
+  // Ref to read conversationStep inside stable resetIdleTimer callback
+  const conversationStepRef = useRef(conversationStep);
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -75,10 +79,15 @@ export default function SandboxPage() {
     }
   }, [messages]);
 
-  // Idle timer
+  // Keep ref in sync with latest conversationStep so resetIdleTimer never needs it as a dep
+  useEffect(() => {
+    conversationStepRef.current = conversationStep;
+  }, [conversationStep]);
+
+  // Idle timer — stable reference (empty deps) avoids cascading useEffect re-runs
   const resetIdleTimer = useCallback(() => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-    if (conversationStep < 7) {
+    if (conversationStepRef.current < 7) {
       idleTimerRef.current = setTimeout(() => {
         setMessages((prev) => [
           ...prev,
@@ -92,7 +101,7 @@ export default function SandboxPage() {
         ]);
       }, 30000);
     }
-  }, [conversationStep]);
+  }, []);
 
   useEffect(() => {
     resetIdleTimer();
